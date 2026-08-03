@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Androidtag App</title>
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <script src="https://unpkg.com"></script>
+    <style>
+        :root { --bg: #111111; --card: #1c1c1e; --green: #30d158; }
+        body { margin: 0; background: var(--bg); color: white; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        #map { height: 45vh; width: 100%; }
+        .dashboard { height: 55vh; background: var(--card); border-top-left-radius: 28px; border-top-right-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 20px; box-sizing: border-box; }
+        .distance { font-size: 38px; font-weight: bold; color: var(--green); margin: 0; }
+        .hint { font-size: 14px; color: #aaa; text-align: center; }
+        .radar-circle { width: 160px; height: 160px; border-radius: 50%; background: #2c2c2e; border: 2px solid rgba(48, 209, 88, 0.3); display: flex; align-items: center; justify-content: center; }
+        .arrow-wrapper { transition: transform 0.08s ease-out; }
+        .arrow { font-size: 75px; user-select: none; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="dashboard">
+        <div style="text-align: center;">
+            <div class="distance" id="distanceText">Đang dò GPS...</div>
+            <div class="hint" id="hintText">Hãy bật vị trí của điện thoại</div>
+        </div>
+        <div class="radar-circle">
+            <div class="arrow-wrapper" id="arrowCircle"><div class="arrow">⬆️</div></div>
+        </div>
+    </div>
+    <script>
+        var map = L.map('map', { zoomControl: false }).setView([10.762622, 106.660172], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        // TỌA ĐỘ VẬT GIẢ LẬP ĐỂ APP TÌM KIẾM
+        var targetLat = 10.764800; var targetLng = 106.663100;
+        L.marker([targetLat, targetLng], {icon: L.divIcon({html: '🔴', iconSize:[20, 20]})}).addTo(map);
+        var myMarker = L.circle([10.762622, 106.660172], {color: '#30d158', radius: 7}).addTo(map);
+
+        if (navigator.geolocation) {
+            navigator.geolocation.watchPosition(function(pos) {
+                var myLat = pos.coords.latitude; var myLng = pos.coords.longitude;
+                myMarker.setLatLng([myLat, myLng]);
+                map.fitBounds(L.latLngBounds([myLat, myLng], [targetLat, targetLng]), { padding: [50, 50] });
+
+                var dLat = (targetLat - myLat) * 111139;
+                var dLng = (targetLng - myLng) * 111139 * Math.cos(myLat * Math.PI / 180);
+                var distance = Math.sqrt(dLat * dLat + dLng * dLng);
+                document.getElementById('distanceText').innerText = distance.toFixed(1) + " mét";
+
+                var angleToTarget = Math.atan2(dLng, dLat) * (180 / Math.PI);
+
+                window.addEventListener('deviceorientationabsolute', function(e) {
+                    var alpha = e.alpha; 
+                    if (alpha !== null) {
+                        var finalAngle = angleToTarget + alpha;
+                        document.getElementById('arrowCircle').style.transform = 'rotate(' + finalAngle + 'deg)';
+                        document.getElementById('hintText').innerText = distance < 15 ? "Mục tiêu ở ngay cạnh bạn!" : "Di chuyển theo hướng mũi tên";
+                    }
+                }, true);
+            }, function(err) { document.getElementById('distanceText').innerText = "Lỗi kết nối GPS"; }, { enableHighAccuracy: true });
+        }
+    </script>
+</body>
+</html>
